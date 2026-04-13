@@ -1,9 +1,22 @@
 .venv/
 __pycache__/
 *.pyc
+
+# ChromaDB
 chroma-data/
 chroma.log
 chroma.pid
+
+# Ingest state
+.whatsapp_checksum
+
+# Raw data (WhatsApp exports, etc.)
+data/
+
+# Gradio
+.gradio/
+
+# Credentials & tokens
 token.json
 *.json
 !requirements*.json
