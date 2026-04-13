@@ -1,26 +1,24 @@
 import gradio as gr
 from generate import reconstruct
 from ner import anonymise_all
-from query import DEFAULT_QUERY
 
-_PLACEHOLDER = "_Waiting for query..._"
+_PLACEHOLDER = "_Waiting for topic..._"
 
 
-def search(q: str, source: str) -> tuple[str, str]:
-    if not q.strip():
-        return "Enter a query above.", ""
+def search(topic: str, source: str) -> tuple[str, str]:
+    if not topic.strip():
+        return "_Enter a topic above._", ""
     try:
-        documents, narrative = reconstruct(q, source.lower())
+        documents, narrative = reconstruct(topic, source.lower())
     except Exception as e:
         return "", f"**Error:** {e}"
 
-    # Collect every displayed text field into one batch so the entity map
-    # is consistent across snippets, senders, dates, subjects and the narrative
+    # Anonymise all displayed fields together for consistent entity labelling
     n = len(documents)
-    snippets  = [d["snippet"] for d in documents]
-    senders   = [d["sender"]  for d in documents]
-    dates     = [d["date"]    for d in documents]
-    subjects  = [d["subject"] for d in documents]
+    snippets = [d["snippet"] for d in documents]
+    senders  = [d["sender"]  for d in documents]
+    dates    = [d["date"]    for d in documents]
+    subjects = [d["subject"] for d in documents]
 
     batch = snippets + senders + dates + subjects + [narrative]
     anonymised = anonymise_all(batch)
@@ -40,17 +38,22 @@ def search(q: str, source: str) -> tuple[str, str]:
             f"**Score:** {d['score']}  \n\n"
             f"{anon_snippets[i]}..."
         )
-    docs_md = "\n\n---\n\n".join(cards) if cards else "No results found."
-    narrative_md = anon_narrative if anon_narrative else ""
+    evidence_md = "\n\n---\n\n".join(cards) if cards else "No documents found."
 
-    return docs_md, narrative_md
+    return anon_narrative, evidence_md
 
 
-with gr.Blocks(title="Email Process Finder") as app:
-    gr.Markdown("# Email Process Finder")
+with gr.Blocks(title="Process Discovery") as app:
+    gr.Markdown("# Process Discovery")
+    gr.Markdown("Describe a topic or domain — the system will discover the underlying process from your communications.")
 
     with gr.Row():
-        query_box = gr.Textbox(label="Query", value=DEFAULT_QUERY, lines=2, scale=4)
+        topic_box = gr.Textbox(
+            label="Topic",
+            placeholder="e.g. meeting scheduling, expense approvals, project handoffs",
+            lines=2,
+            scale=4,
+        )
         source_selector = gr.Radio(
             choices=["Gmail", "WhatsApp"],
             value="Gmail",
@@ -58,25 +61,23 @@ with gr.Blocks(title="Email Process Finder") as app:
             scale=1,
         )
 
-    search_btn = gr.Button("Search", variant="primary")
+    search_btn = gr.Button("Discover Process", variant="primary")
 
-    with gr.Row():
-        with gr.Column():
-            gr.Markdown("## Retrieved Documents")
-            docs_out = gr.Markdown(value=_PLACEHOLDER)
-        with gr.Column():
-            gr.Markdown("## Process Discovery")
-            narrative_out = gr.Markdown(value=_PLACEHOLDER)
+    gr.Markdown("## Process Narrative")
+    narrative_out = gr.Markdown(value=_PLACEHOLDER)
+
+    with gr.Accordion(label="Evidence (retrieved documents)", open=False):
+        evidence_out = gr.Markdown(value=_PLACEHOLDER)
 
     search_btn.click(
-        fn=lambda q, s: ("_Searching..._", "_Generating narrative..._"),
-        inputs=[query_box, source_selector],
-        outputs=[docs_out, narrative_out],
+        fn=lambda t, s: ("_Analysing..._", "_Retrieving evidence..._"),
+        inputs=[topic_box, source_selector],
+        outputs=[narrative_out, evidence_out],
         queue=False,
     ).then(
         fn=search,
-        inputs=[query_box, source_selector],
-        outputs=[docs_out, narrative_out],
+        inputs=[topic_box, source_selector],
+        outputs=[narrative_out, evidence_out],
     )
 
 app.launch()
