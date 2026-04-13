@@ -33,12 +33,16 @@ Return only the queries, one per line, no numbering or explanation.\
 
 
 def _expand_query(query: str) -> list[str]:
+    print(f"\n[generate] Expanding query: '{query}'")
     resp = _client.chat(
         model=OLLAMA_MODEL,
         messages=[{"role": "user", "content": _EXPANSION_PROMPT.format(query=query)}],
     )
-    lines = resp["message"]["content"].strip().splitlines()
-    return [l.strip() for l in lines if l.strip()]
+    lines = [l.strip() for l in resp["message"]["content"].strip().splitlines() if l.strip()]
+    print(f"[generate] Sub-queries ({len(lines)}):")
+    for i, l in enumerate(lines, 1):
+        print(f"           {i}. {l}")
+    return lines
 
 
 # ---------------------------------------------------------------------------
@@ -49,11 +53,13 @@ def _retrieve(query: str, sub_queries: list[str], n_per_query: int = 5) -> list[
     seen = set()
     results = []
     for q in sub_queries:
-        for email in chroma_query(q, n_results=n_per_query):
-            eid = email["subject"] + email["sender"]  # stable dedup key
-            if eid not in seen:
-                seen.add(eid)
-                results.append(email)
+        hits = chroma_query(q, n_results=n_per_query)
+        new = [e for e in hits if (e["subject"] + e["sender"]) not in seen]
+        for e in new:
+            seen.add(e["subject"] + e["sender"])
+            results.append(e)
+        print(f"[generate] '{q[:60]}' → {len(hits)} hits, {len(new)} new")
+    print(f"[generate] Total unique emails retrieved: {len(results)}")
     return results
 
 
@@ -92,6 +98,7 @@ def _format_emails(emails: list[dict]) -> str:
 
 
 def _generate_narrative(query: str, emails: list[dict]) -> str:
+    print(f"[generate] Generating narrative from {len(emails)} emails...")
     prompt = _NARRATIVE_PROMPT.format(
         n=len(emails),
         query=query,
@@ -101,7 +108,9 @@ def _generate_narrative(query: str, emails: list[dict]) -> str:
         model=OLLAMA_MODEL,
         messages=[{"role": "user", "content": prompt}],
     )
-    return resp["message"]["content"].strip()
+    narrative = resp["message"]["content"].strip()
+    print(f"[generate] Narrative generated ({len(narrative)} chars)")
+    return narrative
 
 
 # ---------------------------------------------------------------------------

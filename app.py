@@ -26,7 +26,7 @@ def search(q: str) -> tuple[str, str]:
 with gr.Blocks(title="Email Process Finder") as app:
     gr.Markdown("# Email Process Finder")
 
-    query_box = gr.Textbox(label="Query", placeholder=DEFAULT_QUERY, lines=2)
+    query_box = gr.Textbox(label="Query", value=DEFAULT_QUERY, lines=2)
     search_btn = gr.Button("Search", variant="primary")
 
     with gr.Row():
