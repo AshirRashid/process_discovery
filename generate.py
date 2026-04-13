@@ -32,8 +32,8 @@ Return only the queries, one per line, no numbering or explanation.\
 """
 
 
-def _expand_query(query: str) -> list[str]:
-    print(f"\n[generate] Expanding query: '{query}'")
+def _expand_query(query: str, source: str) -> list[str]:
+    print(f"\n[generate] Expanding query: '{query}' (source: {source})")
     resp = _client.chat(
         model=OLLAMA_MODEL,
         messages=[{"role": "user", "content": _EXPANSION_PROMPT.format(query=query)}],
@@ -49,17 +49,17 @@ def _expand_query(query: str) -> list[str]:
 # Stage 2: retrieval with deduplication
 # ---------------------------------------------------------------------------
 
-def _retrieve(query: str, sub_queries: list[str], n_per_query: int = 5) -> list[dict]:
+def _retrieve(query: str, sub_queries: list[str], source: str, n_per_query: int = 5) -> list[dict]:
     seen = set()
     results = []
     for q in sub_queries:
-        hits = chroma_query(q, n_results=n_per_query)
+        hits = chroma_query(q, n_results=n_per_query, source=source)
         new = [e for e in hits if (e["subject"] + e["sender"]) not in seen]
         for e in new:
             seen.add(e["subject"] + e["sender"])
             results.append(e)
         print(f"[generate] '{q[:60]}' → {len(hits)} hits, {len(new)} new")
-    print(f"[generate] Total unique emails retrieved: {len(results)}")
+    print(f"[generate] Total unique documents retrieved: {len(results)}")
     return results
 
 
@@ -68,19 +68,25 @@ def _retrieve(query: str, sub_queries: list[str], n_per_query: int = 5) -> list[
 # ---------------------------------------------------------------------------
 
 _NARRATIVE_PROMPT = """\
-You are an expert in business process analysis.
+You are an expert in Agentic Process Discovery — identifying hidden administrative \
+workflows from unstructured communications.
 
-Below are {n} emails retrieved as evidence for the process:
+The following {n} messages were retrieved as evidence related to:
 "{query}"
 
-Write a concise narrative (3-5 sentences) covering:
-- What the process is and what triggers it
-- The typical sequence of steps
-- Where it tends to stall, escalate, or complete
+Your task is NOT to summarise these messages. Instead, reconstruct the underlying \
+recurring process they reveal. Focus on:
+- What type of process this is and what consistently triggers it
+- The roles involved and how they hand off work to each other
+- The repeating sequence of steps across multiple instances
+- Where the process typically stalls, requires follow-up, or completes
+- Any friction points: steps that appear redundant, delayed, or escalated
 
-Only describe what is evidenced in the emails. Do not invent steps.
+Speak in terms of patterns, not individual events. \
+If only one instance is visible, note that explicitly. \
+Do not invent steps not evidenced in the messages.
 
-EMAILS:
+MESSAGES:
 {emails}
 
 PROCESS NARRATIVE:\
@@ -117,15 +123,15 @@ def _generate_narrative(query: str, emails: list[dict]) -> str:
 # Public API
 # ---------------------------------------------------------------------------
 
-def reconstruct(query: str) -> tuple[list[dict], str]:
+def reconstruct(query: str, source: str = "gmail") -> tuple[list[dict], str]:
     """
-    Returns (emails, narrative) for a given process query.
-    emails  — deduplicated list of retrieved email dicts
+    Returns (documents, narrative) for a given process query.
+    documents — deduplicated list of retrieved result dicts
     narrative — LLM-generated process narrative
     """
-    sub_queries = _expand_query(query)
-    emails = _retrieve(query, sub_queries)
-    if not emails:
-        return [], "No relevant emails found. Try ingesting more emails first."
-    narrative = _generate_narrative(query, emails)
-    return emails, narrative
+    sub_queries = _expand_query(query, source)
+    documents = _retrieve(query, sub_queries, source)
+    if not documents:
+        return [], f"No relevant documents found in '{source}'. Run pipeline.py --source {source} first."
+    narrative = _generate_narrative(query, documents)
+    return documents, narrative
