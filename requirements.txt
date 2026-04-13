@@ -1,5 +1,6 @@
 beautifulsoup4==4.13.3
 gradio
+ollama
 chromadb==1.0.0
 email-reply-parser==0.5.12
 google-api-python-client==2.166.0
