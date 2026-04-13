@@ -9,6 +9,19 @@ die()     { echo -e "${RED}[error]${NC} $*" >&2; exit 1; }
 
 cd "$(dirname "$0")"
 
+# ── 0. Parse arguments ────────────────────────────────────────────────────────
+SOURCE=""
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        --source) SOURCE="$2"; shift 2 ;;
+        *) die "Unknown argument: $1. Usage: ./run.sh [--source gmail|whatsapp]" ;;
+    esac
+done
+
+if [[ -n "$SOURCE" && "$SOURCE" != "gmail" && "$SOURCE" != "whatsapp" ]]; then
+    die "--source must be 'gmail' or 'whatsapp'"
+fi
+
 # ── 1. Virtual environment ────────────────────────────────────────────────────
 section "Environment"
 [[ -d ".venv" ]] || die ".venv not found — run setup.sh first"
@@ -73,7 +86,14 @@ else
     warn "Process reconstruction will not work until Ollama is running"
 fi
 
-# ── 4. Launch UI ──────────────────────────────────────────────────────────────
+# ── 4. Ingest data (if --source provided) ────────────────────────────────────
+if [[ -n "$SOURCE" ]]; then
+    section "Ingestion ($SOURCE)"
+    info "Running pipeline for source: $SOURCE"
+    python pipeline.py --source "$SOURCE"
+fi
+
+# ── 5. Launch UI ──────────────────────────────────────────────────────────────
 section "UI"
 UI_PORT=7860
 
