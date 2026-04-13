@@ -2,7 +2,7 @@
 NER-based PII anonymisation.
 
 Strips personally identifiable entities from text at display time using spaCy.
-Entity labels targeted: PERSON, ORG, GPE, DATE, CARDINAL (phone-like), EMAIL.
+Entity labels targeted: PERSON (via spaCy NER), PHONE (via regex).
 
 Entities are replaced with consistent generic labels scoped to a single
 anonymise_all() call — the same surface form always maps to the same label
@@ -14,10 +14,9 @@ import spacy
 
 _nlp = None  # lazy-loaded to avoid slow import at startup
 
-_TARGET_LABELS = {"PERSON", "ORG", "GPE", "DATE", "CARDINAL"}
+_TARGET_LABELS = {"PERSON"}
 
-# spaCy doesn't detect EMAIL/PHONE as named entities — catch them with regex
-_EMAIL_RE = re.compile(r"[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}")
+# spaCy doesn't detect phone numbers as named entities — catch them with regex
 _PHONE_RE = re.compile(r"(\+?\d[\d\s\-().]{7,}\d)")
 
 
@@ -50,15 +49,13 @@ def anonymise_all(texts: list[str]) -> list[str]:
             entity_map[key] = f"[{label_type}_{counters[label_type]}]"
 
     for text in texts:
-        # spaCy NER
+        # spaCy NER — people only
         doc = nlp(text)
         for ent in doc.ents:
             if ent.label_ in _TARGET_LABELS:
                 _register(ent.text, ent.label_)
 
-        # Regex: emails and phone numbers
-        for m in _EMAIL_RE.finditer(text):
-            _register(m.group(), "EMAIL")
+        # Regex — phone numbers
         for m in _PHONE_RE.finditer(text):
             _register(m.group(), "PHONE")
 
