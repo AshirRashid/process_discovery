@@ -2,37 +2,63 @@ import gradio as gr
 from generate import reconstruct
 from query import DEFAULT_QUERY
 
+_PLACEHOLDER = "_Waiting for query..._"
 
-def search(q: str) -> tuple[str, str]:
+
+def search(q: str, source: str) -> tuple[str, str]:
     if not q.strip():
         return "Enter a query above.", ""
     try:
-        emails, narrative = reconstruct(q)
+        documents, narrative = reconstruct(q, source.lower())
     except Exception as e:
-        return "", f"Error: {e}"
+        return "", f"**Error:** {e}"
 
-    email_cards = []
-    for i, e in enumerate(emails, 1):
-        email_cards.append(
-            f"[{i}] {e['subject']}\n"
-            f"{e['sender']} · {e['date']} · score {e['score']}\n"
-            f"{e['snippet']}...\n"
+    cards = []
+    for i, d in enumerate(documents, 1):
+        cards.append(
+            f"### [{i}] {d['subject']}  \n"
+            f"**From:** {d['sender']}  \n"
+            f"**Date:** {d['date']}  \n"
+            f"**Score:** {d['score']}  \n\n"
+            f"{d['snippet']}..."
         )
-    emails_text = "\n---\n".join(email_cards) if email_cards else "No results found."
+    docs_md = "\n\n---\n\n".join(cards) if cards else "No results found."
+    narrative_md = narrative if narrative else ""
 
-    return emails_text, narrative
+    return docs_md, narrative_md
 
 
 with gr.Blocks(title="Email Process Finder") as app:
     gr.Markdown("# Email Process Finder")
 
-    query_box = gr.Textbox(label="Query", value=DEFAULT_QUERY, lines=2)
+    with gr.Row():
+        query_box = gr.Textbox(label="Query", value=DEFAULT_QUERY, lines=2, scale=4)
+        source_selector = gr.Radio(
+            choices=["Gmail", "WhatsApp"],
+            value="Gmail",
+            label="Source",
+            scale=1,
+        )
+
     search_btn = gr.Button("Search", variant="primary")
 
     with gr.Row():
-        emails_out = gr.Textbox(label="Retrieved Emails", lines=20, interactive=False)
-        narrative_out = gr.Textbox(label="Process Narrative", lines=20, interactive=False)
+        with gr.Column():
+            gr.Markdown("## Retrieved Documents")
+            docs_out = gr.Markdown(value=_PLACEHOLDER)
+        with gr.Column():
+            gr.Markdown("## Process Discovery")
+            narrative_out = gr.Markdown(value=_PLACEHOLDER)
 
-    search_btn.click(fn=search, inputs=query_box, outputs=[emails_out, narrative_out])
+    search_btn.click(
+        fn=lambda q, s: ("_Searching..._", "_Generating narrative..._"),
+        inputs=[query_box, source_selector],
+        outputs=[docs_out, narrative_out],
+        queue=False,
+    ).then(
+        fn=search,
+        inputs=[query_box, source_selector],
+        outputs=[docs_out, narrative_out],
+    )
 
 app.launch()
