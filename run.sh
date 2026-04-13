@@ -75,7 +75,17 @@ fi
 
 # ── 4. Launch UI ──────────────────────────────────────────────────────────────
 section "UI"
-info "Launching at http://127.0.0.1:7860"
+UI_PORT=7860
+
+# Kill any process already holding the port
+OLD_PID=$(lsof -ti :${UI_PORT} 2>/dev/null || true)
+if [[ -n "$OLD_PID" ]]; then
+    info "Killing stale process on port ${UI_PORT} (pid ${OLD_PID})..."
+    kill "$OLD_PID" 2>/dev/null || true
+    sleep 1
+fi
+
+info "Launching at http://127.0.0.1:${UI_PORT}"
 info "Press Ctrl+C to stop"
 echo ""
 python app.py
