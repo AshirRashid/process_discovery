@@ -16,10 +16,7 @@ import chromadb
 from config import CHROMA_COLLECTION, CHROMA_HOST, CHROMA_PORT, EMBED_MODEL
 from embeddings import BGEEmbeddings
 
-DEFAULT_QUERY = (
-    "emails about events, meetings, appointments, invitations, "
-    "deadlines, schedules, or calendar items"
-)
+DEFAULT_QUERY = "an email asking me to join a meeting or call at a scheduled time"
 N_RESULTS = int(os.getenv("N_RESULTS", "5"))
 
 
