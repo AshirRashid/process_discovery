@@ -40,10 +40,11 @@ if nc -z localhost "${CHROMA_PORT}" 2>/dev/null; then
     COUNT=$(python3 -c "
 import chromadb, os
 client = chromadb.HttpClient(host='localhost', port=${CHROMA_PORT})
-col = client.get_or_create_collection(os.getenv('CHROMA_COLLECTION', 'emails'))
-print(col.count())
+gmail_col = client.get_or_create_collection(os.getenv('CHROMA_COLLECTION_GMAIL', 'emails'))
+wa_col = client.get_or_create_collection(os.getenv('CHROMA_COLLECTION_WHATSAPP', 'whatsapp'))
+print(f'gmail={gmail_col.count()}, whatsapp={wa_col.count()}')
 " 2>/dev/null || echo "unknown")
-    info "Emails indexed: ${COUNT}"
+    info "Indexed: ${COUNT}"
 else
     info "Starting ChromaDB (data → ${CHROMA_DATA_DIR})..."
     mkdir -p "$CHROMA_DATA_DIR"
